@@ -22,6 +22,7 @@ MANIFEST.SKIP
 perldoc
 perldoc.pod
 README
+SECURITY.md
 t/00_load.t
 t/02_module_pod_output.t
 t/02_url_pod_output.t

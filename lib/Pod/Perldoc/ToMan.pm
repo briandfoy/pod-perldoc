@@ -9,7 +9,7 @@ use vars qw($VERSION);
 $VERSION = '3.28';
 
 use File::Spec::Functions qw(catfile);
-use Pod::Man 2.18;
+use Pod::Man 2.21; # for utf8
 # This class is unlike ToText.pm et al, because we're NOT paging thru
 # the output in our particular format -- we make the output and
 # then we run nroff (or whatever) on it, and then page thru the
@@ -107,8 +107,9 @@ sub _get_podman_switches {
     #
     #push @switches, 'utf8' => 1;
 
-    # mandoc handles UTF-8 input just fine.
-	if ( $self->_is_mandoc ) {
+    # mandoc handles UTF-8 input just fine, and so does groff if it's new
+    # enough to have -K (see _get_device_switches).
+	if ( $self->_is_mandoc or $self->_have_groff_with_utf8 ) {
 		push @switches, 'utf8' => 1;
 	}
 

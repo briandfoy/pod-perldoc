@@ -127,7 +127,8 @@ sub parse_from_file {
     @options ? "[@options]" : "(nil)", "\n";
   ;
 
-  Pod::Text::Termcap->new(@options)->parse_from_file(@_);
+  # Pod::Text uses the encoding of the Pod unless we tell it otherwise (GitHub #53)
+  Pod::Text::Termcap->new(utf8 => 1, @options)->parse_from_file(@_);
 }
 
 1;

@@ -26,6 +26,7 @@ t/00_load.t
 t/02_module_pod_output.t
 t/02_url_pod_output.t
 t/formatter_selection.t
+t/formatter_utf8.t
 t/lib/TestUtils.pm
 t/man/_get_columns.t
 t/pagers_guessing.t

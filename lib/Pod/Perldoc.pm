@@ -839,7 +839,30 @@ sub _can_pass_r_safely {
 
 sub _run_command {
   my ( $self, $command ) = @_;
-  return `$command`;
+
+  my ( $program, @args ) = split ' ', $command;
+  my $found = $program =~ m{/} ? -x $program : $self->_find_executable_in_path($program);
+  unless ( $found ) {
+    $self->debug( "There is no $program to run\n" );
+    return '';
+  }
+
+  require IPC::Open3;
+  require Symbol;
+
+  my ( $in, $out, $err );
+  my $pid = eval { IPC::Open3::open3( $in, $out, $err = Symbol::gensym(), $program, @args ) };
+  return '' unless $pid;
+  close $in;
+
+  my ( $output, $error ) = map { local $/; scalar <$_> } $out, $err;
+  waitpid $pid, 0;
+
+  # It might not be the program we expect. For instance, BusyBox's less has
+  # no --version, so it shows its usage message.
+  $self->debug( "`$command` said: $error\n" ) if defined $error && length $error;
+
+  return defined $output ? $output : '';
 }
 
 #..........................................................................

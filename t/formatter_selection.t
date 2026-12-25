@@ -2,6 +2,7 @@ use strict;
 use warnings;
 use Test::More;
 use Encode ();
+use File::Temp ();
 
 use Pod::Perldoc ();
 use Pod::Perldoc::ToTerm ();
@@ -343,6 +344,41 @@ sub with_fake_versions {
         $formatter->pager_configuration('more', $perldoc);
         ok( !defined $ENV{LESS}, 'does not set LESS for non-less pager' );
     };
+}
+
+# These use the real _run_command. Its errors go to the file descriptor,
+# not just to perl's STDERR, so catch them there.
+{
+    my $perldoc = bless {}, 'Pod::Perldoc';
+    subtest 'version check is quiet' => sub {
+        my ( $supports, $output );
+
+        my $error = capture_stderr( sub { $supports = $perldoc->_less_supports_r_flag('/no/such/less') } );
+        ok( !$supports, 'missing less rejects -R' );
+        is( $error, '', 'no errors for a missing less' );
+
+        # BusyBox's less does this for --version
+        $error = capture_stderr( sub { $output = $perldoc->_run_command("$^X --no-such-switch") } );
+        is( $output, '', 'no output from a program that rejects its switch' );
+        is( $error, '', 'no errors from a program that rejects its switch' );
+
+        $error = capture_stderr( sub { print STDERR "still here\n" } );
+        like( $error, qr/still here/, 'STDERR still works afterward' );
+    };
+}
+
+sub capture_stderr {
+    my ($code) = @_;
+    my ( $fh, $file ) = File::Temp::tempfile( UNLINK => 1 );
+
+    open my $saved, '>&', \*STDERR or die "Could not save STDERR: $!";
+    open STDERR, '>&', $fh or die "Could not redirect STDERR: $!";
+    $code->();
+    open STDERR, '>&', $saved or die "Could not restore STDERR: $!";
+    close $fh;
+
+    open my $in, '<', $file or die "Could not open $file: $!";
+    return do { local $/; my $text = <$in>; defined $text ? $text : '' };
 }
 
 done_testing();

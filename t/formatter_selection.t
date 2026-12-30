@@ -4,6 +4,9 @@ use Test::More;
 use Encode ();
 use File::Temp ();
 
+# Pod::Perldoc decides whether to show debugging messages when it loads
+BEGIN { $ENV{PERLDOCDEBUG} = 0 }
+
 use Pod::Perldoc ();
 use Pod::Perldoc::ToTerm ();
 

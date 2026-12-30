@@ -97,7 +97,7 @@ my %WriteMakefile = (
 		},
 
 	'TEST_REQUIRES' => {
-		'Test::More' => '1',
+		'Test::More' => '0.98',
 		},
 
 	'PREREQ_PM'     => {

@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More 1;
+use Test::More 0.98;
 
 use lib qw(t/lib);
 use TestUtils;

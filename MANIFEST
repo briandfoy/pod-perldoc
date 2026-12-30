@@ -31,3 +31,4 @@ t/lib/TestUtils.pm
 t/man/_get_columns.t
 t/pagers_guessing.t
 t/pod.t
+t/search_perlop.t

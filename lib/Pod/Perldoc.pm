@@ -1544,69 +1544,64 @@ sub search_perlop {
   # with perlop, perlfunc, perlapi, perlfaq[1-9]
   my $fh = $self->open_fh('<', $perlop);
 
-  my $thing = $self->opt_f;
-
-  my $previous_line;
-  my $push = 0;
-  my $seen_item = 0;
-  my $skip = 1;
-
+  my $text = '';
   while( my $line = <$fh> ) {
     $line =~ /^=encoding\s+(\S+)/ && $self->set_encoding($fh, $1);
-    # only start search after we hit the operator section
-    if ($line =~ m!^X<operator, regexp>!) {
-        $skip = 0;
+    $text .= $line;
+  }
+
+  close $fh;
+
+  # Divide perlop into sections, which go from one =head to the next, and
+  # items, which start at an =item with X<> right under it. An =item without
+  # X<> is part of the item before it, such as y/// after tr///.
+  my( @sections, @items, $section, $item );
+  my $depth = 0;
+
+  foreach my $paragraph ( split /\R(?:\h*\R)+/, $text ) {
+    if( $paragraph =~ /^=head/ ) {
+      push @sections, $section = [];
+      undef $item;
+      $depth = 0;
+    }
+    elsif( $paragraph =~ /^=over\b/ ) {
+      $depth++;
+    }
+    elsif( $paragraph =~ /^=back\b/ ) {
+      $depth--;
+      undef $item if $depth < 1;
+    }
+    elsif( $depth == 1 and $paragraph =~ /^=item\b.*\RX</ ) {
+      push @items, $item = [];
     }
 
-    next if $skip;
+    push @$section, $paragraph if $section;
+    push @$item,    $paragraph if $item;
+  }
 
-    # strategy is to capture the previous line until we get a match on X<$thingy>
-    # if the current line contains X<$thingy>, then we push "=over", the previous line,
-    # the current line and keep pushing current line until we see a ^X<some-other-thing>,
-    # then we chop off final line from @$pod and add =back
-    #
-    # At that point, Bob's your uncle.
+  # The index entry is either X<thing> or X<< thing >>. Before v5.26, s///
+  # didn't have X<s>, so look at the start of the item too.
+  my $thing = quotemeta $self->opt_f;
+  my $re = qr/X(?:<$thing>|<<+\s+$thing\s+>>+)|^=item\s+(?:C<)?$thing\//;
 
-    if ( $line =~ m!X<+\s*\Q$thing\E\s*>+!) {
-        if ( $previous_line ) {
-            push @$pod, "=over 8\n\n", $previous_line;
-            $previous_line = "";
-        }
-        push @$pod, $line;
-        $push = 1;
+  # An item is more specific than a section. Several sections can have the
+  # same thing, such as unary and binary +, so show all of those.
+  my @found;
+  if( my( $first ) = grep { "@$_" =~ $re } @items ) {
+    @found = ( '=over 8', @$first, '=back' );
+  }
+  else {
+    @found = map { @$_ } grep { "@$_" =~ $re } @sections;
+  }
 
-    }
-    elsif ( $push and $line =~ m!^=item\s*.*$! ) {
-        $seen_item = 1;
-    }
-    elsif ( $push and $seen_item and $line =~ m!^X<+\s*[ a-z,?-]+\s*>+!) {
-        $push = 0;
-        $seen_item = 0;
-        last;
-    }
-    elsif ( $push ) {
-        push @$pod, $line;
-    }
+  push @$pod, map { "$_\n\n" } @found;
 
-    else {
-        $previous_line = $line;
-    }
-
-  } #end while
-
-  # we overfilled by 1 line, so pop off final array element if we have any
-  if ( scalar @$pod ) {
-    pop @$pod;
-
-    # and add the =back
-    push @$pod, "\n\n=back\n";
+  if ( @found ) {
     DEBUG > 8 and print "PERLOP POD --->" . (join "", @$pod) . "<---\n";
   }
   else {
     DEBUG > 4 and print "No pod from perlop\n";
   }
-
-  close $fh;
 
   return;
 }
